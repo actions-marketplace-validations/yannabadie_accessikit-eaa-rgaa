@@ -43,20 +43,40 @@
 
 ```yaml
 - uses: actions/checkout@v4
-- uses: yannabadie/accessikit-eaa-rgaa@v1.0.0
+- uses: yannabadie/accessikit-eaa-rgaa@v1.1.0
   with:
     target: "dist"
     report-output: "accessikit-report.json"
     min-score: "80"
     fail-on-error: "true"
+    # Optional: unlock SHA-256 certified JSON + SARIF 2.1.0 + printable A4 HTML/PDF
+    # api-key: ${{ secrets.REGTECH_API_KEY }}
+    # sarif-output: "accessikit.sarif"
 ```
+
+---
+
+## Certified CI Audit Pack — 29 € One-Shot (500 CI Scans)
+
+The local GitHub Action, CLI, and browser pre-auditor remain **100% free and MIT open source (zero dependencies)**.
+
+When you need verifiable accessibility pre-audit evidence for clients, DGCCRF, or ARCOM reviews, add `api-key: ${{ secrets.REGTECH_API_KEY }}`:
+
+- **One-shot pack:** **29 €** for **500 CI/CD scans** usable across all **4 EU RegTech Actions** (`battery-dpp-check`, `accessikit-eaa-rgaa`, `ai-act-art50-guard`, `cra-sbom-guard`), valid **12 months**, **no subscription**.
+- **Included per scan:**
+  - Timestamped **SHA-256 + HMAC-SHA256 signed JSON certificate** (`accessikit-eaa-rgaa-certified-audit.json` + `audit-sha256` output)
+  - Native **SARIF 2.1.0** export (`sarif-path` output, ready for GitHub Code Scanning)
+  - Printable **A4 HTML / PDF-ready audit report** (`accessikit-eaa-rgaa-certified-audit.html`)
+  - Full inline PR annotations & shared key across all 4 EU RegTech Actions (plus live OSV.dev / OpenSSF deps.dev SPDX enrichment up to 10 packages/scan on `cra-sbom-guard`)
+  - Official **Stripe B2B invoice** with optional 9-digit **SIREN** & **EU VAT ID** (*TVA non applicable, art. 293 B du CGI*)
+
+**[Get Certified CI API Key (29 € / 500 scans) →](https://eu-public-intelligence-worker.eu-us-opendata-worker.workers.dev/v1/regtech/buy?action=accessikit-eaa-rgaa&source=readme)**
 
 ---
 
 ## Companion EU RegTech Tools
 
 - **CRA-SBOM-Guard (EU Cyber Resilience Act Art. 14):** https://yannabadie.github.io/cra-sbom-guard/
-- **FacturKit 2027 (Factur-X 1.09.2 & 159 PA Comparator):** https://yannabadie.github.io/facturkit-2027/
 
 ## License
 

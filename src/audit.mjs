@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * AccessiKit EAA / RGAA v5 Auditor (v1.0.0)
+ * AccessiKit EAA / RGAA v5 Auditor (v1.1.0)
  * Zero-dependency Node 20/22+ HTML/DOM accessibility pre-auditor checking 12 real
  * WCAG 2.1 AA / European Accessibility Act (Directive (EU) 2019/882) / French RGAA v5 criteria.
  *
@@ -10,9 +10,15 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import {
+  DEFAULT_API_BASE,
+  emitPrAnnotations,
+  renderMonetizationSummaryBlock,
+  requestCertifiedAudit,
+} from "./regtech-pro.mjs";
 
 export const TOOL_NAME = "accessikit-eaa-rgaa";
-export const TOOL_VERSION = "1.0.0";
+export const TOOL_VERSION = "1.1.0";
 
 const IGNORED_DIRS = new Set([
   ".git",
@@ -433,6 +439,9 @@ function parseConfig(argv, env) {
     minScore: Number.parseInt(env["INPUT_MIN-SCORE"] || env.INPUT_MIN_SCORE || "75", 10),
     failOnError: (env["INPUT_FAIL-ON-ERROR"] || env.INPUT_FAIL_ON_ERROR || "true").toLowerCase() !== "false",
     maxDepth: Number.parseInt(env["INPUT_MAX-DEPTH"] || env.INPUT_MAX_DEPTH || "4", 10) || 4,
+    apiKey: env["INPUT_API-KEY"] || env.INPUT_API_KEY || "",
+    sarifOutput: env["INPUT_SARIF-OUTPUT"] || env.INPUT_SARIF_OUTPUT || "regtech-audit.sarif",
+    apiEndpoint: env["INPUT_API-ENDPOINT"] || env.INPUT_API_ENDPOINT || DEFAULT_API_BASE,
     quiet: false,
   };
   if (Number.isNaN(cfg.minScore)) cfg.minScore = 75;
@@ -442,10 +451,13 @@ function parseConfig(argv, env) {
     if (arg === "--target" && argv[i + 1]) cfg.target = argv[++i];
     else if (arg === "--report" && argv[i + 1]) cfg.reportOutput = argv[++i];
     else if (arg === "--min-score" && argv[i + 1]) cfg.minScore = Number.parseInt(argv[++i], 10);
+    else if (arg === "--api-key" && argv[i + 1]) cfg.apiKey = argv[++i];
+    else if (arg === "--sarif" && argv[i + 1]) cfg.sarifOutput = argv[++i];
+    else if (arg === "--api-endpoint" && argv[i + 1]) cfg.apiEndpoint = argv[++i];
     else if (arg === "--no-fail") cfg.failOnError = false;
     else if (arg === "--quiet") cfg.quiet = true;
     else if (arg === "--help" || arg === "-h") {
-      console.log(`AccessiKit EAA / RGAA v5 v${TOOL_VERSION} — Zero-dependency HTML Accessibility Auditor\n\nUsage:\n  node src/audit.mjs [target] [--report accessikit-report.json] [--min-score 75] [--no-fail]`);
+      console.log(`AccessiKit EAA / RGAA v5 v${TOOL_VERSION} — Zero-dependency HTML Accessibility Auditor\n\nUsage:\n  node src/audit.mjs [target] [--report accessikit-report.json] [--min-score 75] [--no-fail] [--api-key <key>] [--sarif regtech-audit.sarif]`);
       process.exit(0);
     } else if (!arg.startsWith("-")) {
       cfg.target = arg;
@@ -454,7 +466,41 @@ function parseConfig(argv, env) {
   return cfg;
 }
 
-export function runAudit(cfg) {
+export function extractFindings(report) {
+  return (report.files || []).flatMap((f) =>
+    (f.issues || []).map((i) => ({
+      file: f.file,
+      line: 1,
+      ruleId: i.ruleId,
+      ref: i.ref || "WCAG 2.1 AA / EAA / RGAA v5",
+      severity: i.severity === "critical" ? "CRITICAL" : "WARNING",
+      message: i.message,
+    }))
+  );
+}
+
+function writeGitHubIntegrationOutputs({ report, reportPath, markdown, auditSha256 = "", sarifPath = "" }) {
+  if (process.env.GITHUB_STEP_SUMMARY) {
+    fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, markdown + "\n", "utf8");
+  }
+  if (process.env.GITHUB_OUTPUT) {
+    fs.appendFileSync(
+      process.env.GITHUB_OUTPUT,
+      [
+        `report-path=${reportPath}`,
+        `files-audited=${report.summary.filesAudited}`,
+        `average-score=${report.summary.averageScore}`,
+        `rgaa-status=${report.summary.rgaaStatus}`,
+        `total-issues=${report.summary.totalIssues}`,
+        `audit-sha256=${auditSha256}`,
+        `sarif-path=${sarifPath}`,
+      ].join("\n") + "\n",
+      "utf8"
+    );
+  }
+}
+
+export function runAudit(cfg, options = {}) {
   const rootDir = path.resolve(cfg.target);
   const files = discoverHtmlFiles(rootDir, cfg.maxDepth);
   const baseDir = fs.statSync(rootDir).isDirectory() ? rootDir : path.dirname(rootDir);
@@ -498,44 +544,83 @@ export function runAudit(cfg) {
   fs.mkdirSync(path.dirname(reportPath), { recursive: true });
   fs.writeFileSync(reportPath, JSON.stringify(report, null, 2) + "\n", "utf8");
 
-  const markdown = renderMarkdownSummary(report);
+  const findings = extractFindings(report);
+  const baseMarkdown = renderMarkdownSummary(report);
+  const markdown =
+    baseMarkdown +
+    "\n\n" +
+    renderMonetizationSummaryBlock({
+      actionSlug: TOOL_NAME,
+      findings,
+      certificate: null,
+      apiBase: cfg.apiEndpoint || DEFAULT_API_BASE,
+    });
 
-  if (process.env.GITHUB_STEP_SUMMARY) {
-    fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, markdown + "\n", "utf8");
-  }
-  if (process.env.GITHUB_OUTPUT) {
-    fs.appendFileSync(
-      process.env.GITHUB_OUTPUT,
-      [
-        `report-path=${reportPath}`,
-        `files-audited=${report.summary.filesAudited}`,
-        `average-score=${report.summary.averageScore}`,
-        `rgaa-status=${report.summary.rgaaStatus}`,
-        `total-issues=${report.summary.totalIssues}`,
-      ].join("\n") + "\n",
-      "utf8"
-    );
+  if (!options.deferGitHubOutputs) {
+    writeGitHubIntegrationOutputs({ report, reportPath, markdown });
   }
 
-  return { report, markdown };
+  return { report, markdown, baseMarkdown, findings, reportPath };
+}
+
+export async function runAuditWithCertification(cfg) {
+  const { report, baseMarkdown, findings, reportPath } = runAudit(cfg, {
+    deferGitHubOutputs: true,
+  });
+
+  const certification = await requestCertifiedAudit({
+    actionSlug: TOOL_NAME,
+    toolVersion: TOOL_VERSION,
+    report,
+    findings,
+    apiKey: cfg.apiKey,
+    apiBase: cfg.apiEndpoint || DEFAULT_API_BASE,
+    sarifOutput: cfg.sarifOutput || "regtech-audit.sarif",
+    outputDir: path.dirname(reportPath),
+    quiet: cfg.quiet,
+  });
+
+  emitPrAnnotations(TOOL_NAME, findings, certification.verified, {
+    apiBase: cfg.apiEndpoint || DEFAULT_API_BASE,
+    quiet: cfg.quiet,
+  });
+
+  const summaryBlock = renderMonetizationSummaryBlock({
+    actionSlug: TOOL_NAME,
+    findings,
+    certificate: certification.verified ? certification.certificate : null,
+    apiBase: cfg.apiEndpoint || DEFAULT_API_BASE,
+  });
+
+  const markdown = `${baseMarkdown}\n\n${summaryBlock}`;
+  writeGitHubIntegrationOutputs({
+    report,
+    reportPath,
+    markdown,
+    auditSha256: certification.auditSha256 || "",
+    sarifPath: certification.sarifPath || "",
+  });
+
+  return { report, markdown, findings, certification };
 }
 
 const isMain =
   process.argv[1] && path.resolve(fileURLToPath(import.meta.url)) === path.resolve(process.argv[1]);
 
 if (isMain) {
-  try {
-    const cfg = parseConfig(process.argv.slice(2), process.env);
-    const { report, markdown } = runAudit(cfg);
-    if (!cfg.quiet) console.log(markdown);
-    if (cfg.failOnError && report.summary.averageScore < cfg.minScore) {
-      console.error(
-        `\n[AccessiKit] FAIL: average score ${report.summary.averageScore}/100 is below min-score ${cfg.minScore}.`
-      );
-      process.exit(1);
-    }
-  } catch (err) {
-    console.error(`[AccessiKit] ERROR: ${err.message}`);
-    process.exit(2);
-  }
+  const cfg = parseConfig(process.argv.slice(2), process.env);
+  runAuditWithCertification(cfg)
+    .then(({ report, markdown }) => {
+      if (!cfg.quiet) console.log(markdown);
+      if (cfg.failOnError && report.summary.averageScore < cfg.minScore) {
+        console.error(
+          `\n[AccessiKit] FAIL: average score ${report.summary.averageScore}/100 is below min-score ${cfg.minScore}.`
+        );
+        process.exit(1);
+      }
+    })
+    .catch((err) => {
+      console.error(`[AccessiKit] ERROR: ${err.message}`);
+      process.exit(2);
+    });
 }

@@ -27,6 +27,18 @@ inputs:
     description: "Maximum directory traversal depth for discovering HTML files."
     required: false
     default: "4"
+  api-key:
+    description: "Optional RegTech API key (regtech_live_...) for SHA-256 certified audit PDF/JSON/SARIF."
+    required: false
+    default: ""
+  sarif-output:
+    description: "Optional output path for SARIF 2.1.0 file (GitHub Code Scanning, generated in certified mode)."
+    required: false
+    default: "regtech-audit.sarif"
+  api-endpoint:
+    description: "Optional certification API base URL (default: official EU RegTech Worker)."
+    required: false
+    default: "https://eu-public-intelligence-worker.eu-us-opendata-worker.workers.dev"
 
 outputs:
   report-path:
@@ -39,6 +51,10 @@ outputs:
     description: "EAA / RGAA v5 status: totalement conforme, partiellement conforme, or non-conforme."
   total-issues:
     description: "Total count of accessibility violations detected across all files."
+  audit-sha256:
+    description: "SHA-256 digest of the timestamped compliance audit certificate (empty in free local mode)."
+  sarif-path:
+    description: "Resolved path to the generated SARIF 2.1.0 file (empty in free local mode)."
 
 runs:
   using: "node20"

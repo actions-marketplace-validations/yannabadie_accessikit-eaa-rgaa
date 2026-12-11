@@ -260,6 +260,13 @@
         <div id="issues-container" class="issues-list" aria-live="polite">
           <div class="issue" data-i18n="issues_empty">Cliquez sur « Charger exemple non conforme » ou collez votre HTML pour lancer l'analyse locale.</div>
         </div>
+
+        <div id="certified-export-cta" style="margin-top:12px;padding:12px 14px;border-radius:10px;background:var(--green-soft);border:1px solid var(--green-border);display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;">
+          <div style="font-size:0.82rem;color:var(--ink-2);max-width:44ch;">
+            <strong>Besoin d'un dossier d'audit horodaté (DGCCRF / ARCOM) ?</strong> Débloquez l'export <strong>JSON SHA-256 + SARIF 2.1.0 + PDF A4 imprimable</strong> sur les 4 Actions RegTech UE (29 € one-shot / 500 scans CI, facture Stripe B2B avec SIREN/TVA).
+          </div>
+          <a class="btn btn-primary" href="https://eu-public-intelligence-worker.eu-us-opendata-worker.workers.dev/v1/regtech/buy?action=accessikit-eaa-rgaa&source=pages" target="_blank" rel="noopener noreferrer" data-checkout-slot="stripe-regtech-pack-29">Pack Audit Certifié SHA-256 (29 €) →</a>
+        </div>
       </div>
     </section>
 
@@ -355,14 +362,6 @@
           <a class="btn btn-dark" href="https://yannabadi.gumroad.com/l/eu-compliance-2026-2027-notion-pack" target="_blank" rel="noopener noreferrer" data-checkout-slot="gumroad-eu-notion-29">Obtenir le Command Center (29 €) →</a>
         </article>
       </div>
-
-      <div class="card" style="margin-bottom:34px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px;">
-        <div>
-          <strong>Besoin aussi du volet Facturation Électronique 2026–2027 ?</strong>
-          <div style="font-size:0.86rem;color:var(--ink-2);">Cahier Pratique <strong>Factur-X 2026–2027</strong> (46 pages PDF — 159 PA DGFiP, LFI 2026 art. 123, fiches sectorielles).</div>
-        </div>
-        <a class="btn btn-blue" href="https://yannabadi.gumroad.com/l/facturx-2026-2027-cahier-pratique" target="_blank" rel="noopener noreferrer" data-checkout-slot="gumroad-facturx-19">Cahier Factur-X 46 p. (19 €) →</a>
-      </div>
     </section>
   </main>
 
@@ -373,7 +372,6 @@
       </div>
       <div class="footer-links">
         <a href="https://github.com/yannabadie/accessikit-eaa-rgaa" target="_blank" rel="noopener noreferrer">GitHub Repo</a>
-        <a href="https://yannabadie.github.io/facturkit-2027/" target="_blank" rel="noopener noreferrer">FacturKit 2027</a>
         <a href="https://yannabadie.github.io/cra-sbom-guard/" target="_blank" rel="noopener noreferrer">CRA-SBOM-Guard</a>
         <a href="https://yannabadie.github.io/ai-act-art50-guard/" target="_blank" rel="noopener noreferrer">AIActKit Art. 50</a>
       </div>
@@ -384,12 +382,11 @@
   (function () {
     "use strict";
 
-    // LIVE Gumroad MoR checkout URLs + reserved Polar.sh recurring upgrade slot.
+    // LIVE Stripe Direct Certified CI Pack + Gumroad MoR checkout URLs.
     var CHECKOUT_MAP = {
+      "stripe-regtech-pack-29": "https://eu-public-intelligence-worker.eu-us-opendata-worker.workers.dev/v1/regtech/buy?action=accessikit-eaa-rgaa&source=pages",
       "gumroad-eu-guide-24": "https://yannabadi.gumroad.com/l/eu-compliance-2026-2027-guide",
-      "gumroad-eu-notion-29": "https://yannabadi.gumroad.com/l/eu-compliance-2026-2027-notion-pack",
-      "gumroad-facturx-19": "https://yannabadi.gumroad.com/l/facturx-2026-2027-cahier-pratique",
-      "polar-monitoring-upgrade": ""
+      "gumroad-eu-notion-29": "https://yannabadi.gumroad.com/l/eu-compliance-2026-2027-notion-pack"
     };
     var slotLinks = document.querySelectorAll("a[data-checkout-slot]");
     for (var s = 0; s < slotLinks.length; s++) {

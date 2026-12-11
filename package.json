@@ -1,6 +1,6 @@
 {
   "name": "accessikit-eaa-rgaa",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Zero-dependency EU EAA & French RGAA v5 / WCAG 2.1 AA HTML accessibility auditor (GitHub Action + CLI + Declaration Generator).",
   "type": "module",
   "main": "src/audit.mjs",
@@ -8,7 +8,7 @@
     "accessikit": "./src/audit.mjs"
   },
   "scripts": {
-    "test": "node --test tests/audit.test.mjs",
+    "test": "node --test tests/*.test.mjs",
     "audit": "node src/audit.mjs"
   },
   "engines": {
